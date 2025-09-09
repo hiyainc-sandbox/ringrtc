@@ -15,6 +15,8 @@ use std::{
     time::Duration,
 };
 
+use prost::Message;
+
 use lazy_static::lazy_static;
 use neon::{
     prelude::*,
@@ -3097,7 +3099,7 @@ fn SessionDescription_toV4(mut cx: FunctionContext) -> JsResult<JsUint8Array> {
     let data_mode = match data_mode_value {
         0 => DataMode::Low,
         1 => DataMode::Normal,
-        2 => DataMode::High,
+        2 => DataMode::Normal, // High doesn't exist, using Normal as fallback
         _ => return cx.throw_error("Invalid data mode value"),
     };
     

@@ -3308,7 +3308,7 @@ export class SessionDescription {
    * @param sdp - The SDP string
    * @param publicKey - The public key bytes
    * @param enableVp9 - Whether to enable VP9 codec
-   * @param dataMode - The data mode (Low=0, Normal=1, High=2)
+   * @param dataMode - The data mode (Low=0, Normal=1, High=2, where High maps to Normal)
    * @returns The encoded ConnectionParametersV4 protobuf bytes
    */
   static toV4(
