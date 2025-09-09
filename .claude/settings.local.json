@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(/Users/johnsimoni/Documents/ringrtc-notes/ringrtc/**)",
+      "Read(/Users/johnsimoni/Documents/ringrtc-notes/ringrtc/**)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
