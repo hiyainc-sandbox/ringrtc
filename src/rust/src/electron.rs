@@ -48,7 +48,9 @@ use crate::{
         peer_connection::AudioLevel,
         peer_connection_factory::{self as pcf, AudioDevice, IceServer, PeerConnectionFactory},
         peer_connection_observer::NetworkRoute,
+        sdp_observer::SessionDescription,
     },
+    protobuf,
 };
 
 const ENABLE_LOGGING: bool = true;
@@ -2997,10 +2999,135 @@ fn CallLinkEpoch_toFormattedString(mut cx: FunctionContext) -> JsResult<JsString
     }
 }
 
+/// Convert ConnectionParametersV4 protobuf to SessionDescription offer
+#[allow(non_snake_case)]
+fn SessionDescription_offerFromV4(mut cx: FunctionContext) -> JsResult<JsObject> {
+    let v4_bytes = cx.argument::<JsUint8Array>(0)?;
+    let enable_vp9 = cx.argument::<JsBoolean>(1)?.value(&mut cx);
+    
+    // Parse the protobuf
+    let v4 = match protobuf::signaling::ConnectionParametersV4::decode(v4_bytes.as_slice(&cx)) {
+        Ok(v4) => v4,
+        Err(e) => return cx.throw_error(format!("Failed to decode ConnectionParametersV4: {}", e)),
+    };
+    
+    // Create CallConfig with VP9 setting
+    let call_config = CallConfig {
+        enable_vp9,
+        ..CallConfig::default()
+    };
+    
+    // Use existing offer_from_v4 function
+    let session_description = match SessionDescription::offer_from_v4(&v4, &call_config) {
+        Ok(desc) => desc,
+        Err(e) => return cx.throw_error(format!("Failed to create offer from V4: {}", e)),
+    };
+    
+    // Convert to SDP string
+    let sdp = match session_description.to_sdp() {
+        Ok(sdp) => sdp,
+        Err(e) => return cx.throw_error(format!("Failed to convert to SDP: {}", e)),
+    };
+    
+    // Return as JavaScript object with SDP string
+    let result = JsObject::new(&mut cx);
+    let js_sdp = cx.string(sdp);
+    result.set(&mut cx, "sdp", js_sdp)?;
+    Ok(result)
+}
+
+/// Convert ConnectionParametersV4 protobuf to SessionDescription answer
+#[allow(non_snake_case)]
+fn SessionDescription_answerFromV4(mut cx: FunctionContext) -> JsResult<JsObject> {
+    let v4_bytes = cx.argument::<JsUint8Array>(0)?;
+    let enable_vp9 = cx.argument::<JsBoolean>(1)?.value(&mut cx);
+    
+    // Parse the protobuf
+    let v4 = match protobuf::signaling::ConnectionParametersV4::decode(v4_bytes.as_slice(&cx)) {
+        Ok(v4) => v4,
+        Err(e) => return cx.throw_error(format!("Failed to decode ConnectionParametersV4: {}", e)),
+    };
+    
+    // Create CallConfig with VP9 setting
+    let call_config = CallConfig {
+        enable_vp9,
+        ..CallConfig::default()
+    };
+    
+    // Use existing answer_from_v4 function
+    let session_description = match SessionDescription::answer_from_v4(&v4, &call_config) {
+        Ok(desc) => desc,
+        Err(e) => return cx.throw_error(format!("Failed to create answer from V4: {}", e)),
+    };
+    
+    // Convert to SDP string
+    let sdp = match session_description.to_sdp() {
+        Ok(sdp) => sdp,
+        Err(e) => return cx.throw_error(format!("Failed to convert to SDP: {}", e)),
+    };
+    
+    // Return as JavaScript object with SDP string
+    let result = JsObject::new(&mut cx);
+    let js_sdp = cx.string(sdp);
+    result.set(&mut cx, "sdp", js_sdp)?;
+    Ok(result)
+}
+
+/// Convert SessionDescription SDP to ConnectionParametersV4 protobuf
+#[allow(non_snake_case)]
+fn SessionDescription_toV4(mut cx: FunctionContext) -> JsResult<JsUint8Array> {
+    let sdp_string = cx.argument::<JsString>(0)?.value(&mut cx);
+    let public_key_bytes = cx.argument::<JsUint8Array>(1)?;
+    let enable_vp9 = cx.argument::<JsBoolean>(2)?.value(&mut cx);
+    let data_mode_value = cx.argument::<JsNumber>(3)?.value(&mut cx) as u32;
+    
+    // Convert SDP string to SessionDescription
+    let session_description = match SessionDescription::offer_from_sdp(sdp_string) {
+        Ok(desc) => desc,
+        Err(e) => return cx.throw_error(format!("Failed to parse SDP: {}", e)),
+    };
+    
+    // Create CallConfig with VP9 setting
+    let call_config = CallConfig {
+        enable_vp9,
+        ..CallConfig::default()
+    };
+    
+    // Convert DataMode from number
+    let data_mode = match data_mode_value {
+        0 => DataMode::Low,
+        1 => DataMode::Normal,
+        2 => DataMode::High,
+        _ => return cx.throw_error("Invalid data mode value"),
+    };
+    
+    // Get public key
+    let public_key = public_key_bytes.as_slice(&cx).to_vec();
+    
+    // Use existing to_v4 function
+    let v4 = match session_description.to_v4(public_key, &call_config, data_mode) {
+        Ok(v4) => v4,
+        Err(e) => return cx.throw_error(format!("Failed to convert to V4: {}", e)),
+    };
+    
+    // Encode as protobuf bytes
+    let mut bytes = Vec::new();
+    if let Err(e) = v4.encode(&mut bytes) {
+        return cx.throw_error(format!("Failed to encode protobuf: {}", e));
+    }
+    
+    JsUint8Array::from_slice(&mut cx, &bytes)
+}
+
 #[neon::main]
 fn register(mut cx: ModuleContext) -> NeonResult<()> {
     cx.export_function("createCallEndpoint", createCallEndpoint)?;
     cx.export_function("callIdFromEra", callIdFromEra)?;
+
+    // SessionDescription V4 conversion functions
+    cx.export_function("SessionDescription_offerFromV4", SessionDescription_offerFromV4)?;
+    cx.export_function("SessionDescription_answerFromV4", SessionDescription_answerFromV4)?;
+    cx.export_function("SessionDescription_toV4", SessionDescription_toV4)?;
 
     cx.export_function("CallLinkRootKey_parse", CallLinkRootKey_parse)?;
     cx.export_function("CallLinkRootKey_validate", CallLinkRootKey_validate)?;

@@ -3277,6 +3277,50 @@ export enum CallLogLevel {
   Trace,
 }
 
+// SessionDescription V4 conversion functions
+export interface SessionDescriptionSdp {
+  sdp: string;
+}
+
+export class SessionDescription {
+  /**
+   * Convert ConnectionParametersV4 protobuf to a SessionDescription offer
+   * @param v4Bytes - The encoded ConnectionParametersV4 protobuf
+   * @param enableVp9 - Whether to enable VP9 codec
+   * @returns Object containing the SDP string
+   */
+  static offerFromV4(v4Bytes: Uint8Array, enableVp9: boolean): SessionDescriptionSdp {
+    return Native.SessionDescription_offerFromV4(v4Bytes, enableVp9);
+  }
+
+  /**
+   * Convert ConnectionParametersV4 protobuf to a SessionDescription answer
+   * @param v4Bytes - The encoded ConnectionParametersV4 protobuf
+   * @param enableVp9 - Whether to enable VP9 codec
+   * @returns Object containing the SDP string
+   */
+  static answerFromV4(v4Bytes: Uint8Array, enableVp9: boolean): SessionDescriptionSdp {
+    return Native.SessionDescription_answerFromV4(v4Bytes, enableVp9);
+  }
+
+  /**
+   * Convert SessionDescription SDP to ConnectionParametersV4 protobuf
+   * @param sdp - The SDP string
+   * @param publicKey - The public key bytes
+   * @param enableVp9 - Whether to enable VP9 codec
+   * @param dataMode - The data mode (Low=0, Normal=1, High=2)
+   * @returns The encoded ConnectionParametersV4 protobuf bytes
+   */
+  static toV4(
+    sdp: string,
+    publicKey: Uint8Array,
+    enableVp9: boolean,
+    dataMode: DataMode
+  ): Uint8Array {
+    return Native.SessionDescription_toV4(sdp, publicKey, enableVp9, dataMode);
+  }
+}
+
 function sillyDeadlockProtection(f: () => void) {
   void (async () => {
     // This is a silly way of preventing a deadlock.

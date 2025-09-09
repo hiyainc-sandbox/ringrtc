@@ -43,6 +43,8 @@ export {
   RingCancelReason,
   RingRTCType,
   RingUpdate,
+  SessionDescription,
+  SessionDescriptionSdp,
   SpeechEvent,
   UserId,
   VideoFrameSender,
